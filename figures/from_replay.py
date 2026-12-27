@@ -1,4 +1,4 @@
-"""Check all seven plotting tables against public score replay, optionally render.
+"""Check all eight plotting tables against public score replay, optionally render.
 
 From the repository root after running reproduce.py:
     python -B figures/from_replay.py --results results
@@ -15,6 +15,11 @@ from zipfile import ZipFile
 
 import numpy as np
 import pandas as pd
+
+if __package__:
+    from .four_series import figure2_values
+else:
+    from four_series import figure2_values
 
 HERE = Path(__file__).resolve().parent
 REFERENCE = HERE / 'data'
@@ -35,6 +40,10 @@ def check_positions_and_ratios(z, results):
                                      ('greedy10',128,10035), ('matched10',128,10035)]:
                 ix = job[name + '_idx']
                 assert len(ix) == n and ix.min() >= 0 and ix.max() < sources * 784
+            # Figure 1(a) pairs the two selections within every source image.
+            greedy = np.bincount(job['greedy10_idx'] // 784, minlength=128)
+            matched = np.bincount(job['matched10_idx'] // 784, minlength=128)
+            np.testing.assert_array_equal(greedy, matched, err_msg=path)
             for m in methods:
                 # The flat index has a source major axis and row-major patch grid.
                 counts[m] += np.bincount(job[m + '_idx'] % 784, minlength=784)
@@ -100,11 +109,21 @@ def recover(scores, results):
         positions, ratios = check_positions_and_ratios(source, results)
         cases = recover_cases(source, diag)
 
-    # Figure 2. Preserve the discrete composition coordinate. Greedy is plotted
-    # under both rules and the matched comparator under direct search.
+    print('PASS matched patch counts (100 banks x 128 sources)')
+    # Figure 2. Keep the entire selector x rule x reuse-count grid.
     rates = pd.read_csv(s5 / 'max_source.csv')
-    use = rates.method.eq('greedy10') | (rates.method.eq('matched10') & rates.protocol.eq('R'))
-    mix = rates.loc[use, ['method','protocol','k','fpr_pct','outside_max_prob']]
+    mix = rates[['method', 'protocol', 'k', 'fpr_pct', 'outside_max_prob']]
+    values = figure2_values(mix)
+    # Cross-check against the main analysis, which computes paired contrasts
+    # before the per-series CSV rounding. Neither table is rounded for display here.
+    contrasts = pd.read_csv(s5 / 'interaction.csv')
+    use = ((contrasts.scope == 'overall') & (contrasts.rule == 'max') &
+           (contrasts.contrast == 'interaction') &
+           (contrasts.method == 'greedy10-minus-matched10'))
+    ref = contrasts[use].sort_values('k')
+    np.testing.assert_array_equal(ref.k, values.k)
+    np.testing.assert_allclose(ref.fpr_pp, values.delta_pp, atol=5e-10, rtol=0)
+    print('PASS all eight interactions against s5/interaction.csv')
 
     # Figure 4. The sum of the four all-query contributions must recover the
     # interaction in the independently computed full-reuse table.
@@ -126,7 +145,7 @@ def recover(scores, results):
     assert visibility.loc[use, 'groups'].eq(9).all()
     verification = visibility.loc[use, ['pair','r','joint']].copy()
     verification['r'] = verification.r.astype(int)
-    return dict(composition=mix, positions=positions, sorted_ratios=ratios,
+    return dict(composition=mix, Fig2_values=values, positions=positions, sorted_ratios=ratios,
                 settings=wide.reset_index(), directions=directions,
                 verification=verification, cases=cases)
 

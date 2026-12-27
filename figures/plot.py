@@ -15,7 +15,11 @@ import matplotlib as mpl
 mpl.use('Agg')
 from matplotlib import pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, Normalize
-from matplotlib.patches import Rectangle
+from matplotlib.patches import Rectangle, FancyArrowPatch
+if __package__:
+    from .four_series import figure2_values, COUNTS, COLUMNS, OUTSIDE
+else:
+    from four_series import figure2_values, COUNTS, COLUMNS, OUTSIDE
 
 BASE = Path(__file__).resolve().parent
 DATA = BASE / 'data'
@@ -88,88 +92,141 @@ def point_key(a, x, y, label_text, color, symbol, fill=True):
            mfc=color if fill else WHITE, mew=1.05, clip_on=False)
     a.text(x+.10, y, label_text, va='center', fontsize=8.25)
 
+# Layout coordinates for Figures 1 and 2 are inches from the upper left.
+INK, SEA, RUST, SLATE, PAPER, GRID = '#152f46', '#007a76', '#b74217', '#435763', '#ffffff', '#c1ced5'
+
+
+class Layout:
+    def __init__(self, height):
+        self.fig = plt.figure(figsize=(WIDTH, height), dpi=125, facecolor=PAPER)
+        self.ax = self.fig.add_axes([0, 0, 1, 1], xlim=(0, WIDTH), ylim=(height, 0))
+        self.ax.set_axis_off()
+
+    def text(self, x, y, value, color=INK, size=8.5, bold=False, align='left'):
+        self.ax.text(x, y, value, ha=align, va='center', fontsize=size, color=color,
+                     fontweight='bold' if bold else 'normal')
+
+    def line(self, x, y, u, v, color=GRID, width=.65):
+        self.ax.plot([x, u], [y, v], color=color, lw=width, zorder=0)
+
+    def box(self, x, y, w, h, color, fill=PAPER, width=.85):
+        self.ax.add_patch(Rectangle((x, y), w, h, ec=color, fc=fill, lw=width))
+
+    def arrow(self, x, y, u, v, color=SLATE):
+        self.ax.add_patch(FancyArrowPatch((x, y), (u, v), arrowstyle='-|>', mutation_scale=9,
+                                          shrinkA=0, shrinkB=0, linewidth=1, color=color))
+
+
 def fig1():
-    fig = page(3.55)
-    ax = panel(fig, 0,0,WIDTH,3.55)
-    ax.set(xlim=(0,WIDTH),ylim=(0,3.55))
-    ax.axis('off')
-    title(fig, .05, 3.425, '(a)  Fixed bank and test scores')
-    for x, text in [(.06,'Calibration'), (1.48,'28 normal images'), (4.10,'Patches searched')]:
-        label(fig,x,3.13,text,GRAY,8.5,True)
-    def box(x,y,inside,excluded=False,w=.070):
-        # Filled boxes denote in-bank images, outlines denote outside images.
-        ax.add_patch(Rectangle((x,y-.057),w,.114,facecolor=RED if inside else WHITE,
-                               edgecolor='none' if inside else TEAL,lw=.8))
-        if excluded:
-            ax.plot([x+.005,x+w-.005],[y-.047,y+.047],c=WHITE,lw=.85)
-    for row, (name, k) in enumerate([('I0    Outside',0),('R24  Mixed',24),
-                                     ('R28  Direct',28),('E28  Excluded',28)]):
-        y=2.87-.257*row
-        code, name = name.split()
-        label(fig,.06,y,code,bold=True,size=8.35)
-        label(fig,.45,y,name)
-        for j in range(28):
-            box(1.48 + .087*j, y, j<k, row==3)
-        label(fig,4.10,y,'All except own patches' if row==3 else 'All retained patches')
-    for x, text, code in [(1.48,'Outside bank',0),(2.66,'In bank',1),(3.52,'Exclude own patches',2)]:
-        box(x,1.82, bool(code), code==2)
-        label(fig,x+.135,1.82,text,GRAY,8.25)
-    ax.plot([.05,6.35],[1.64,1.64],c=GRAY,lw=.72)
-    title(fig,.05,1.45,'(b)  Fixed acquisition of 128 normal images')
-    for x,text,align in [(.06,'Allocation','left'),(1.48,'Bank membership','left'),(6.27,'Retained patches','right')]:
-        label(fig,x,1.16,text,GRAY,8.5,True,align)
-    for j,(text,n) in enumerate([('Reserve 28',7840),('Include all',10035),('Equal capacity',7840)]):
-        y=.889-j*.334
-        label(fig,.06,y,text)
-        # The two sections are proportional to 100 and 28, respectively.
-        x=1.48
-        for count, col, txt in [(100,NAVY,'100 in bank'),
-                                (28,RED if j else WHITE,'28 in' if j else '28 out')]:
-            w=3.18*count/128
-            ax.add_patch(Rectangle((x,y-.126),w-.014,.252,facecolor=col,
-                                   edgecolor=TEAL if col==WHITE else 'none',lw=.86))
-            label(fig,x+w/2-.007,y,txt,TEAL if col==WHITE else WHITE,8.25,True,'center')
-            x+=w
-        label(fig,6.27,y,f'{n:,}',NAVY,8.6,True,'right')
-    export(fig,1)
+    view = Layout(5.46)
+    txt, line, arrow, box = view.text, view.line, view.arrow, view.box
+    txt(.045, .122, '(a)  Compare patch selectors at a fixed reuse count k', INK, 9.6, True)
+    txt(.05, .39, '128 shared bank sources', SLATE, 8.5, True)
+    txt(3.05, .39, 'Hold the panel fixed within each bank', SLATE, 8.5, True)
+    for y, name, sub, color in [
+            (.83, 'Greedy bank', 'Count patches per image', INK),
+            (1.64, 'Matched random bank', 'Keep each image’s count', SEA)]:
+        box(.055, y-.265, 1.94, .53, color)
+        txt(1.025, y-.09, name, color, 8.8, True, 'center')
+        txt(1.025, y+.109, sub, SLATE, 8.15, False, 'center')
+        arrow(2., y, 2.23, y)
+        box(2.25, y-.265, 2.03, .53, color)
+        txt(3.265, y-.085, 'Direct FPR − excluded FPR', color, 8.18, True, 'center')
+        txt(3.265, y+.109, 'Fixed test scores', SLATE, 8.23, False, 'center')
+
+    # One continuous path joins the two gap boxes. Only the outgoing branch
+    # has an arrowhead at the interaction box.
+    view.ax.plot([4.28, 4.68, 4.68, 4.28], [.83, .83, 1.64, 1.64],
+                 color=SLATE, lw=1, solid_joinstyle='miter', solid_capstyle='butt',
+                 zorder=0, gid='gap-connector')
+    arrow(4.68, 1.235, 4.95, 1.235)
+    arrow(1.025, 1.105, 1.025, 1.36, SEA)
+    box(4.97, .83, 1.37, .81, INK, INK)
+    txt(5.655, 1.02, 'Interaction', PAPER, 8.8, True, 'center')
+    txt(5.655, 1.22, 'Greedy gap', PAPER, 8.5, False, 'center')
+    txt(5.655, 1.425, '− matched gap', PAPER, 8.5, False, 'center')
+    line(.04, 2.033, 6.35, 2.033, SLATE)
+    txt(.045, 2.218, '(b)  Calibrate each fixed bank with 28 normal images', INK, 9.6, True)
+
+    def square(x, y, in_bank, exclude):
+        box(x, y-.056, .069, .112, RUST if in_bank else SEA, RUST if in_bank else PAPER,
+            .55 if in_bank else .8)
+        if exclude:
+            view.ax.plot([x+.004, x+.065], [y+.048, y-.048], color=PAPER, lw=.92)
+
+    panels = [('I0', 'Outside', 0), ('R24', 'Mixed', 24), ('R28', 'Direct', 28), ('E28', 'Excluded', 28)]
+    for k, (code, kind, count) in enumerate(panels):
+        y = 2.57 + .254*k
+        txt(.06, y, code, INK, 8.38, True)
+        txt(.46, y, kind)
+        for i in range(28):
+            square(1.46 + .087*i, y, i < count, k == 3)
+        txt(4.075, y, 'Search all patches' if k < 3 else 'Skip own patches', INK, 8.5)
+    for i, (x, name) in enumerate([(1.46, 'Outside bank'), (2.66, 'In bank'), (3.55, 'Exclude own patches')]):
+        square(x, 3.64, i > 0, i == 2)
+        txt(x+.135, 3.64, name, SLATE, 8.32)
+    line(.04, 3.816, 6.35, 3.816, SLATE)
+    txt(.045, 4.005, '(c)  Rebuild the bank with a budget of 128 normal images', INK, 9.6, True)
+    for x, name in [(.06, 'Allocation'), (1.46, 'Bank membership'), (6.29, 'Retained patches')]:
+        txt(x, 4.278, name, SLATE, 8.45, True, 'right' if x > 5 else 'left')
+    for j, (name, count) in enumerate([('Reserve 28', '7,840'), ('Include all', '10,035'),
+                                       ('Equal capacity', '7,840')]):
+        y = 4.55 + .346*j
+        txt(.06, y, name)
+        box(1.46, y-.122, 2.45, .244, INK, INK)
+        txt(2.685, y, '100 in bank', PAPER, 8.3, True, 'center')
+        box(3.94, y-.122, .688, .244, RUST if j else SEA, RUST if j else PAPER)
+        txt(4.284, y, '28 in' if j else '28 out', PAPER if j else SEA, 8.28, True, 'center')
+        txt(6.29, y, count, INK, 8.55, True, 'right')
+    export(view.fig, 1)
+
 
 def fig2():
-    fig=page(3.58)
-    d=read('composition')
-    ks=np.array([0,1,7,14,21,24,27,28])
-    opts=[('greedy10','R',RED,'o','Greedy direct',-.27),
-          ('matched10','R',NAVY,'^','Matched direct',0),
-          ('greedy10','E',TEAL,'s','Greedy excluded',.27)]
-    title(fig,.73,3.44,'(a)  False-positive rate (%)')
-    title(fig,3.62,3.44,'(b)  Outside maximum (%)')
-    label(fig,.56,3.44,'In / out',GRAY,8.35,True,'right')
-    for j,(left,xmax) in enumerate([(.72,80),(3.61,100)]):
-        ax=panel(fig,left,.6,2.62,2.65)
-        ax.set(xlim=(-3,xmax+3),ylim=(7.54,-.54),xticks=range(0,xmax+1,20),yticks=[])
-        ax.spines['left'].set_visible(False)
-        # Categorical rows avoid interpolating untested reuse counts.
-        for i,k in enumerate(ks):
-            if j==0:
-                ax.text(-.062,i,f'{k} / {28-k}',transform=ax.get_yaxis_transform(),
-                        va='center',ha='right',fontsize=8.5)
-        for selection, arm, color, shape, text, offset in opts:
-            q=d[(d.method==selection) & (d.protocol==arm)].set_index('k').loc[ks]
-            x=q.fpr_pct.to_numpy() if j==0 else 100*q.outside_max_prob.to_numpy()[:-1]
-            y=np.arange(len(x))+offset
-            ax.scatter(x,y,s=21,marker=shape,facecolors=color if shape!='s' else WHITE,
-                       edgecolors=color,lw=.88,zorder=3,label=text)
-            if shape=='o':
-                for i,val in enumerate(x):
-                    if ks[i] < (14 if j==0 else 24): continue
-                    left_label=val>64
-                    ax.annotate(f'{val:.2f}',(val,y[i]),xytext=(-5 if left_label else 5,0),
-                                textcoords='offset points',color=color,fontsize=8.2,
-                                va='center',ha='right' if left_label else 'left',weight='bold')
-        if j==1:
-            ax.text(50,7,'No outside image',ha='center',va='center',color=GRAY)
-    fig.legend(*ax.get_legend_handles_labels(),loc='center',bbox_to_anchor=(.51,.037),
-               ncol=3,handlelength=1,handletextpad=.45,columnspacing=2.1)
-    export(fig,2)
+    # Match on full keys. A missing series must not silently disappear.
+    values = figure2_values(read('composition'))
+    pd.testing.assert_frame_equal(values, read('Fig2_values'), check_exact=False, atol=1e-10, rtol=0)
+    fpr = values[COLUMNS].to_numpy()
+    prob = values[OUTSIDE].to_numpy()
+    delta = values.delta_pp.to_numpy()
+    view = Layout(5.64)
+    txt, line = view.text, view.line
+    colors = [RUST, RUST, SEA, SEA]
+    marks = ['o', 's', '^', 'D']
+
+    def mark(x, y, i):
+        view.ax.plot(x, y, ls='none', ms=5.2 if i != 3 else 4.8, mec=colors[i],
+                     mfc=PAPER if i % 2 else colors[i], mew=1., marker=marks[i], clip_on=False)
+
+    labels = ['Greedy direct', 'Greedy excluded', 'Matched direct', 'Matched excluded']
+    for i, (x, name) in enumerate(zip([.12, 1.58, 3.21, 4.74], labels)):
+        mark(x, .15, i)
+        txt(x+.105, .15, name, INK, 8.32)
+    for x, name in [(.36, 'In / out'), (1.91, '(a)  False-positive rate (%)'),
+                    (3.40, 'Δ (pp)'), (5.015, '(b)  Outside maximum (%)')]:
+        meta = x in [.36, 3.40]
+        txt(x, .51, name, SLATE if meta else INK, 8.45 if meta else 9., True, 'center')
+    for left, width, maximum in [(.755, 1.785, 80), (3.945, 1.805, 100)]:
+        for v in range(0, maximum+1, 20):
+            x = left + v*width/maximum
+            line(x, .96, x, 5.555, '#c8d5d8', .53)
+            txt(x, .792, str(v), SLATE, 8.14, False, 'center')
+    for j, k in enumerate(COUNTS):
+        top = .955 + j*.575
+        line(.045, top, 6.35, top, SLATE if not j else GRID, .68)
+        txt(.36, top+.287, f'{k} / {28-k}', INK, 8.32, k in (14, 28), 'center')
+        txt(3.40, top+.287, f'{delta[j]:.2f}', INK, 8.85, True, 'center')
+        for i in range(4):
+            y = top + .087 + i*.134
+            mark(.755 + fpr[j, i]*1.785/80, y, i)
+            txt(3.005, y, f'{fpr[j, i]:.2f}', colors[i], 8.1, False, 'right')
+            if k < 28:
+                mark(3.945 + prob[j, i]*1.805/100, y, i)
+                txt(6.34, y, f'{prob[j, i]:.2f}', colors[i], 8.1, False, 'right')
+        if k == 28:
+            txt(5.02, top+.287, 'No outside image', SLATE, 8.4, False, 'center')
+    line(.045, 5.555, 6.35, 5.555, SLATE)
+    export(view.fig, 2)
+
 
 def fig3():
     fig=page(2.53)

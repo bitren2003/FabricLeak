@@ -4,6 +4,10 @@ For the score-only checks, see [Additional score-level sensitivity](#additional-
 
 Use this directory inside the FabricLeak repository. The main score replay runs independently. The image scripts cover StitchingNet-Seg S5. They use the original S5 PyTorch engine, the repository's ordered fold builder and the stored patch indices. They never overwrite the archived scores.
 
+## Anchor and patch checks
+
+Run `python -B optional/audit_anchors.py data/scores.zip` from the repository root. Only the CPU dependencies in `requirements.txt` are required. Use assertions. The check reconstructs the five draws for each eligible group from stored identities, checks the denim duplicate and the size of the excluded group, and computes the anchor ranks and second-ring counts directly from the archived arrays. The output should end in `PASS`. No image archive, weights or output folder is required. These are comparisons of fixed scores, with the same targets recurring across banks.
+
 ## Inputs
 
 Run the commands from the repository root. Use Python 3.10 or later, NumPy and Pillow. The full audit requires both original weight files but does not import PyTorch. For inference, use a compatible [PyTorch and torchvision installation](https://pytorch.org/get-started/locally/) for your CPU or CUDA device. Keep your existing working environment if it already supplies these packages.

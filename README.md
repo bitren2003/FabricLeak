@@ -1,5 +1,9 @@
 # FabricLeak
 
+**Version 1.0.1** · [Changes](CHANGELOG.md) · [Figure guide](figures/README.md) · [Manuscript map](MANUSCRIPT_MAP.md)
+
+The revised Figure 1 shows how the random bank matches the number of patches retained from each image. Figure 2 shows all four selector and search-rule combinations at eight reuse counts. The score archive, selection indices and numerical targets are unchanged from v1.0.0.
+
 How much does the choice of retained patches affect false alarms when the same normal images populate a memory bank and set its threshold? This CPU package recomputes the numerical study from frozen image scores and selected patch indices. It includes the two earlier ranking controls, the first calibration test and the ten-group comparison of reuse, exclusion and outside calibration.
 
 ## Run
@@ -13,6 +17,17 @@ python -B reproduce.py --out results
 ```
 
 After installing the dependencies the replay works offline. Choose a new output folder for each run. Keep assertions enabled. Do not unpack the input ZIP. The runner checks SHA-256 digests, unpacks inputs temporarily, reconstructs folds, evaluates all 100 settings and compares selected results against fixed regression targets with absolute tolerance 0.000001. These targets are checks on the implementation, not independent evidence. See `results/checks.csv` after a successful run.
+
+## Redraw Figures 1 and 2
+
+For a quick redraw from the included tables, run the following commands at the repository root. No score replay or external data are needed.
+
+```bash
+python -m pip install -r requirements.txt "matplotlib>=3.7,<4" "Pillow>=10"
+python -B figures/plot.py 1 2
+```
+
+Find the PDF, editable SVG and 600 dpi RGB PNG files in `figures/export/`. The [four-series table](figures/data/composition.csv) supplies the FPR and outside-maximum probabilities. The [derived values](figures/data/Fig2_values.csv) include the difference between the greedy and matched gaps in percentage points. The interactions are **2.62 pp** at half reuse and **67.09 pp** at full reuse.
 
 ## Find the evidence
 
@@ -44,20 +59,21 @@ This archive supports the study *False alarms under high image reuse in maximum-
 ```bash
 python -B figures/from_replay.py --results results
 python -m pip install "matplotlib>=3.7,<4" "Pillow>=10"
-python -B figures/from_replay.py --results results --out artwork --archive /path/to/stitch.zip
+python -B figures/from_replay.py --results results --out artwork
 ```
 
-The first command recomputes the numerical inputs of all six figures and checks seven reference tables. The last command writes figures to a new folder. Without the archive argument it renders Figures 1–5. Figure 6 needs the original StitchingNet-Seg v5 archive. See [figure instructions](figures/README.md). A separate [optional image audit](optional/README.md) verifies archive contents and weights and provides a PyTorch path for checking selected S5 scores. Its dependencies are separate from the CPU analysis.
+The first command checks eight plotting tables, including the 32 composition rows and the eight derived contrasts. It verifies that the banks have identical per-image patch counts in all 100 settings. The last command creates Figures 1–5 in a new folder. To include Figure 6, append `--archive /path/to/stitch.zip` to the last command and provide the original StitchingNet-Seg v5 archive. See [figure instructions](figures/README.md). A separate [optional image audit](optional/README.md) verifies archive contents and weights and provides a PyTorch path for checking selected S5 scores. Its dependencies are separate from the CPU analysis.
 
 ## Optional statistical checks
 
-The following retrospective checks require only the CPU dependencies and use the bundled score archive directly. A new folder is required.
+Both checks run on the bundled scores with the CPU dependencies. The first verifies image eligibility, anchor counts, score ranks and second-ring patch counts. The second needs a new output folder.
 
 ```bash
+python -B optional/audit_anchors.py data/scores.zip
 python -B optional/adversarial.py --out sensitivity
 ```
 
-This independent calculation checks the effects of changing one normal query or one source's eligibility, compares nonzero recall changes with changes above two percentage points, and enumerates the exact empirical group resampling distribution. See [the optional analysis guide](optional/README.md#additional-score-level-sensitivity) for outputs and limitations. These checks leave the primary analysis unchanged.
+The second script checks the effects of changing one normal query or one source's eligibility, compares nonzero recall changes with changes above two percentage points, and enumerates the exact empirical group resampling distribution. See [the optional analysis guide](optional/README.md#additional-score-level-sensitivity) for outputs and limitations. These checks leave the primary analysis unchanged.
 
 ## Provenance
 
